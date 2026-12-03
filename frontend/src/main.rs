@@ -102,6 +102,9 @@ fn app() -> Html {
             spawn_local(async move {
                 match auth::me().await {
                     Some(user) => {
+                        if store::owner().is_none() {
+                            store::set_owner(&user.id);
+                        }
                         store::mark_logged_in();
                         has_logged_in.set(true);
                         session.set(SessionState::LoggedIn(user));
@@ -134,7 +137,14 @@ fn app() -> Html {
         let show_login = show_login.clone();
         let has_logged_in = has_logged_in.clone();
         Callback::from(move |user: auth::User| {
-            store::clear_all();
+            // Only wipe the cache when it belongs to a different account. Logging back in
+            // to the same account (e.g. after the session expired) keeps unsynced items,
+            // and the sync below uploads them. Rows with no known owner (a guest's, or
+            // cached before owners were recorded) are adopted by this account.
+            if store::owner().is_some_and(|owner| owner != user.id) {
+                store::clear_all();
+            }
+            store::set_owner(&user.id);
             store::mark_logged_in();
             has_logged_in.set(true);
             state.dispatch(Action::Reload);
@@ -171,6 +181,16 @@ fn app() -> Html {
             });
         })
     };
+
+    // A 401 from any sync means the server session is gone (expired or revoked): show
+    // the app as logged out so "Log in" is offered, without touching the local data.
+    {
+        let session = session.clone();
+        use_effect_with((), move |_| {
+            sync::set_on_unauthorized(move || session.set(SessionState::LoggedOut));
+            || ()
+        });
+    }
 
     // Online/offline listeners + periodic sync loop.
     {

@@ -366,3 +366,12 @@
 - `deploy.sh` now reads `deploy.env` as literal `KEY=value` lines instead of sourcing it
   as shell code, so values with spaces or special characters (e.g. a password with a
   space) work without quoting and are never executed.
+
+## 2026-11-20 22:28 PST
+- When the server rejects a sync with 401 (session expired or revoked), the app now
+  switches to the logged-out state, so the session button offers "Log in" instead of
+  still showing the account as logged in. Local data is left untouched.
+- Logging in no longer wipes the local cache when it belongs to the same account (or
+  to no known account), so unsynced items survive logging back in after a session
+  expires and are uploaded by the post-login sync. The cache's owning account id is now
+  stored in `lister.owner`; the cache is still cleared when a different account logs in.

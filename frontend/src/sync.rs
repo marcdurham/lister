@@ -1,7 +1,18 @@
 use crate::store;
 use gloo_net::http::Request;
 use shared::SyncRequest;
+use std::cell::RefCell;
 use uuid::Uuid;
+
+thread_local! {
+    /// Called whenever the server answers a sync with 401, so the app can drop its
+    /// "logged in" state instead of showing a session the server no longer accepts.
+    static ON_UNAUTHORIZED: RefCell<Option<Box<dyn Fn()>>> = RefCell::new(None);
+}
+
+pub fn set_on_unauthorized(f: impl Fn() + 'static) {
+    ON_UNAUTHORIZED.with(|cell| *cell.borrow_mut() = Some(Box::new(f)));
+}
 
 pub fn is_online() -> bool {
     web_sys::window()
@@ -14,6 +25,11 @@ pub fn is_online() -> bool {
 async fn server_error(response: gloo_net::http::Response) -> String {
     let status = response.status();
     if status == 401 {
+        ON_UNAUTHORIZED.with(|cell| {
+            if let Some(f) = &*cell.borrow() {
+                f();
+            }
+        });
         return "Sign in to sync with the server.".to_string();
     }
     if status == 413 {

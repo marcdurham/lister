@@ -13,6 +13,7 @@ const HAS_LOGGED_IN_KEY: &str = "lister.has_logged_in";
 const THEME_KEY: &str = "lister.theme";
 const REMOTE_MODE_KEY: &str = "lister.remote_mode";
 const LAST_SYNC_KEY: &str = "lister.last_sync";
+const OWNER_KEY: &str = "lister.owner";
 const LISTS_BACKFILLED_KEY: &str = "lister.lists_backfilled";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -65,6 +66,15 @@ pub fn has_logged_in() -> bool {
 
 pub fn mark_logged_in() {
     let _ = LocalStorage::set(HAS_LOGGED_IN_KEY, true);
+}
+
+/// The id of the account the locally cached rows belong to, if known.
+pub fn owner() -> Option<String> {
+    LocalStorage::get(OWNER_KEY).ok()
+}
+
+pub fn set_owner(user_id: &str) {
+    let _ = LocalStorage::set(OWNER_KEY, user_id);
 }
 
 /// Light/dark appearance preference from the settings menu.
@@ -295,6 +305,7 @@ pub fn clear_all() {
     LocalStorage::delete(MEMBERSHIPS_KEY);
     LocalStorage::delete(CURSOR_KEY);
     LocalStorage::delete(LAST_SYNC_KEY);
+    LocalStorage::delete(OWNER_KEY);
 }
 
 /// Replace the live data with an imported set. Every current row that isn't in the
