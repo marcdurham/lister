@@ -1,5 +1,10 @@
 # Lister
 
+This app is very purposefully not designed for other users, it's not nice, 
+it's not user friendly, it's just for me, with AI doing all the coding, 
+or most of it, it's worth the cost for me to make an app just for me, one
+user.  It's an experiment of a very custom very bespoke app.
+
 An offline-first, hierarchical list-keeping PWA. Frontend is Rust + [Yew](https://yew.rs) compiled to WASM via [Trunk](https://trunkrs.dev); backend is [Actix Web](https://actix.rs) + [Postgres](https://www.postgresql.org) (via `sqlx`) serving the built assets and a sync API.
 
 ## Layout
