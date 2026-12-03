@@ -1317,6 +1317,33 @@ header {
     color: #c92a2a;
 }
 
+.admin-password-form {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.admin-password-form input {
+    flex: 1 1 12rem;
+    min-width: 0;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    color: inherit;
+}
+
+.admin-password-form button {
+    border: none;
+    background: var(--chip);
+    padding: 0.3rem 0.7rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
 .api-tokens {
     margin-top: 1.5rem;
 }
@@ -1563,7 +1590,8 @@ header {
     .admin-user-row {
         background: #323f4b;
     }
-    .admin-user-actions button {
+    .admin-user-actions button,
+    .admin-password-form button {
         background: #3e4c59;
         color: #cbd2d9;
     }

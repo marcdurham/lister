@@ -32,7 +32,6 @@ async fn main() -> std::io::Result<()> {
     env_logger::init();
 
     let bind_addr = std::env::var("LISTER_BIND").unwrap_or_else(|_| "127.0.0.1:8080".to_string());
-    println!("Lister backend listening on http://{bind_addr}");
 
     let pool = db::connect().await;
     let args: Vec<String> = std::env::args().collect();
@@ -44,6 +43,15 @@ async fn main() -> std::io::Result<()> {
         tokens::mint_cli(&pool, email, args.get(3).map_or("API token", String::as_str)).await;
         return Ok(());
     }
+    if args.get(1).map(String::as_str) == Some("set-password") {
+        let Some(email) = args.get(2) else {
+            eprintln!("usage: backend set-password <email>   (new password on stdin)");
+            std::process::exit(2);
+        };
+        auth::set_password_cli(&pool, email).await;
+        return Ok(());
+    }
+    println!("Lister backend listening on http://{bind_addr}");
     auth::seed_default_admins(&pool).await;
 
     let google_cache = web::Data::new(google::GoogleImportCache::default());
@@ -59,10 +67,12 @@ async fn main() -> std::io::Result<()> {
             .service(auth::login)
             .service(auth::logout)
             .service(auth::me)
+            .service(auth::change_password)
             .service(admin::list_users)
             .service(admin::set_status)
             .service(admin::set_admin)
             .service(admin::delete_user)
+            .service(admin::set_password)
             .service(tokens::create)
             .service(tokens::list)
             .service(tokens::revoke)

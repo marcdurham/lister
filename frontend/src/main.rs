@@ -10,7 +10,7 @@ mod store;
 mod sync;
 
 use components::{
-    AdminPage, AuthScreen, Breadcrumbs, Composer, DragHoverTarget, GoogleImportDialog, ItemEditor,
+    AdminPage, AuthScreen, ChangePasswordPage, Breadcrumbs, Composer, DragHoverTarget, GoogleImportDialog, ItemEditor,
     ItemRow, ListHeader, ListManager, RemoteBar, SessionButton, SettingsMenu, TrashView,
 };
 use gloo_events::EventListener;
@@ -78,6 +78,7 @@ fn app() -> Html {
     let editing = use_state(|| None::<(Uuid, Uuid)>);
     let show_trash = use_state(|| false);
     let show_admin = use_state(|| false);
+    let show_change_password = use_state(|| false);
     let managing_lists = use_state(|| None::<Uuid>);
     let show_login = use_state(|| false);
     let session = use_state(|| SessionState::Loading);
@@ -468,6 +469,15 @@ fn app() -> Html {
         Callback::from(move |_: ()| show_admin.set(false))
     };
 
+    let open_change_password = {
+        let show_change_password = show_change_password.clone();
+        Callback::from(move |_: ()| show_change_password.set(true))
+    };
+    let close_change_password = {
+        let show_change_password = show_change_password.clone();
+        Callback::from(move |_: ()| show_change_password.set(false))
+    };
+
     let close_google_import = {
         let google_import = google_import.clone();
         Callback::from(move |_: ()| google_import.set(None))
@@ -639,6 +649,7 @@ fn app() -> Html {
                         has_logged_in={*has_logged_in}
                         on_login={open_login.clone()}
                         on_logout={logout.clone()}
+                        on_change_password={open_change_password}
                     />
                 </div>
             </header>
@@ -650,6 +661,8 @@ fn app() -> Html {
             }
             if *show_login {
                 <AuthScreen on_authed={on_authed} on_close={Some(close_login)} />
+            } else if *show_change_password && user.is_some() {
+                <ChangePasswordPage on_close={close_change_password} />
             } else if let Some(item_id) = *managing_lists {
                 <ListManager state={state.clone()} item_id={item_id} on_close={close_list_manager} />
             } else if *show_admin && user.is_some() {

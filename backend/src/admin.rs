@@ -159,3 +159,29 @@ pub async fn delete_user(
     }
     HttpResponse::Ok().finish()
 }
+
+#[derive(Deserialize)]
+pub struct SetPasswordBody {
+    pub password: String,
+}
+
+/// An admin sets a user's password (e.g. a temporary one to hand over). That user's
+/// sessions are logged out, except the admin's own when they set their own password.
+#[post("/api/admin/users/{id}/password")]
+pub async fn set_password(
+    pool: web::Data<PgPool>,
+    req: HttpRequest,
+    path: web::Path<Uuid>,
+    body: web::Json<SetPasswordBody>,
+) -> impl Responder {
+    let Some(admin_id) = require_admin(&req, pool.get_ref()).await else {
+        return HttpResponse::Forbidden().finish();
+    };
+    let target_id = path.into_inner();
+    let keep = if target_id == admin_id { auth::session_id(&req) } else { None };
+    match auth::set_password(pool.get_ref(), target_id, &body.password, keep).await {
+        Ok(true) => HttpResponse::Ok().finish(),
+        Ok(false) => HttpResponse::NotFound().body("no such user"),
+        Err(msg) => HttpResponse::BadRequest().body(msg),
+    }
+}

@@ -67,6 +67,20 @@ sqlx migrate run
 
 This builds the frontend release bundle and starts the backend on port 8400. Then open http://127.0.0.1:8400. The app is installable as a PWA; the static shell works offline via the service worker, and list data works offline via the local store + background sync described above.
 
+## Accounts and passwords
+
+New accounts register themselves and wait as **pending** until an admin approves them on the
+**Admin** page (emails in `DEFAULT_ADMINISTRATORS` are approved as admins right away).
+
+- **Change your own password:** account menu (person icon) → **Change password**. Your other
+  sessions are logged out.
+- **Set someone else's password:** **Admin** → **Set password** on their row. All of their
+  sessions are logged out.
+- **From the server** (e.g. a locked-out admin): `scripts/set-password.sh you@example.com`
+  prompts for the new password and sets it inside the deployed app container over SSH, using
+  `deploy.env`. Locally: `cd backend && cargo run -- set-password you@example.com`, then type the
+  password and press Enter.
+
 ## Read-only API
 
 `GET /api/lists?path=Home/Groceries` returns the items of the list at that path (list names from a

@@ -71,3 +71,25 @@ pub async fn register(email: &str, password: &str) -> Result<RegisterOutcome, St
 pub async fn logout() {
     let _ = Request::post("/api/auth/logout").send().await;
 }
+
+#[derive(Serialize)]
+struct ChangePasswordBody<'a> {
+    current_password: &'a str,
+    new_password: &'a str,
+}
+
+pub async fn change_password(current_password: &str, new_password: &str) -> Result<(), String> {
+    let resp = Request::post("/api/auth/password")
+        .json(&ChangePasswordBody { current_password, new_password })
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if resp.ok() {
+        Ok(())
+    } else if resp.status() == 401 {
+        Err("You're not logged in (your session may have expired).".to_string())
+    } else {
+        Err(error_message(resp).await)
+    }
+}

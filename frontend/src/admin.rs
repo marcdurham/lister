@@ -68,6 +68,25 @@ pub async fn set_admin(id: Uuid, is_admin: bool) -> Result<(), String> {
     }
 }
 
+#[derive(Serialize)]
+struct PasswordBody<'a> {
+    password: &'a str,
+}
+
+pub async fn set_password(id: Uuid, password: &str) -> Result<(), String> {
+    let resp = Request::post(&format!("/api/admin/users/{id}/password"))
+        .json(&PasswordBody { password })
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if resp.ok() {
+        Ok(())
+    } else {
+        Err(error_message(resp).await)
+    }
+}
+
 pub async fn delete_user(id: Uuid) -> Result<(), String> {
     let resp = Request::delete(&format!("/api/admin/users/{id}"))
         .send()

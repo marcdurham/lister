@@ -538,6 +538,7 @@ pub struct SessionButtonProps {
     pub has_logged_in: bool,
     pub on_login: Callback<()>,
     pub on_logout: Callback<()>,
+    pub on_change_password: Callback<()>,
 }
 
 /// Combined login/online control: a single icon button whose ring shows online (green)
@@ -573,6 +574,15 @@ pub fn session_button(props: &SessionButtonProps) -> Html {
         Callback::from(move |_: MouseEvent| {
             open.set(false);
             on_logout.emit(());
+        })
+    };
+
+    let change_password = {
+        let open = open.clone();
+        let on_change_password = props.on_change_password.clone();
+        Callback::from(move |_: MouseEvent| {
+            open.set(false);
+            on_change_password.emit(());
         })
     };
 
@@ -617,6 +627,7 @@ pub fn session_button(props: &SessionButtonProps) -> Html {
                     </div>
                     if let Some(user) = &props.user {
                         <div class="session-email">{ &user.email }</div>
+                        <button class="settings-item" onclick={change_password}>{ "Change password" }</button>
                         <button class="settings-item" onclick={logout}>{ "Log out" }</button>
                     } else {
                         <button class="settings-item" onclick={login}>{ "Log in" }</button>
@@ -2679,6 +2690,111 @@ pub fn trash_view(props: &TrashViewProps) -> Html {
     }
 }
 
+#[derive(Properties, PartialEq)]
+pub struct ChangePasswordPageProps {
+    pub on_close: Callback<()>,
+}
+
+/// Lets the logged-in user change their own password (current password required).
+#[function_component(ChangePasswordPage)]
+pub fn change_password_page(props: &ChangePasswordPageProps) -> Html {
+    let current = use_state(String::new);
+    let new_pw = use_state(String::new);
+    let confirm = use_state(String::new);
+    let error = use_state(|| None::<String>);
+    let info = use_state(|| None::<String>);
+    let busy = use_state(|| false);
+
+    let bind = |h: &UseStateHandle<String>| {
+        let h = h.clone();
+        Callback::from(move |e: InputEvent| {
+            let input: HtmlInputElement = e.target_unchecked_into();
+            h.set(input.value());
+        })
+    };
+
+    let submit = {
+        let current = current.clone();
+        let new_pw = new_pw.clone();
+        let confirm = confirm.clone();
+        let error = error.clone();
+        let info = info.clone();
+        let busy = busy.clone();
+        Callback::from(move |e: SubmitEvent| {
+            e.prevent_default();
+            if *busy {
+                return;
+            }
+            error.set(None);
+            info.set(None);
+            if *new_pw != *confirm {
+                error.set(Some("The new passwords don't match.".to_string()));
+                return;
+            }
+            let (cur, new) = ((*current).clone(), (*new_pw).clone());
+            let current = current.clone();
+            let new_pw = new_pw.clone();
+            let confirm = confirm.clone();
+            let error = error.clone();
+            let info = info.clone();
+            let busy = busy.clone();
+            busy.set(true);
+            spawn_local(async move {
+                match auth::change_password(&cur, &new).await {
+                    Ok(()) => {
+                        current.set(String::new());
+                        new_pw.set(String::new());
+                        confirm.set(String::new());
+                        info.set(Some(
+                            "Password changed. Your other devices have been logged out.".to_string(),
+                        ));
+                    }
+                    Err(msg) => error.set(Some(msg)),
+                }
+                busy.set(false);
+            });
+        })
+    };
+
+    let close = {
+        let on_close = props.on_close.clone();
+        Callback::from(move |_: MouseEvent| on_close.emit(()))
+    };
+
+    html! {
+        <div class="auth-screen">
+            <form class="auth-card" onsubmit={submit}>
+                <button class="auth-back" type="button" onclick={close}>{ "Back" }</button>
+                <h2>{ "Change password" }</h2>
+                <label class="editor-field">
+                    <span>{ "Current password" }</span>
+                    <input type="password" autocomplete="current-password"
+                        value={(*current).clone()} oninput={bind(&current)} />
+                </label>
+                <label class="editor-field">
+                    <span>{ "New password" }</span>
+                    <input type="password" autocomplete="new-password"
+                        value={(*new_pw).clone()} oninput={bind(&new_pw)} />
+                </label>
+                <label class="editor-field">
+                    <span>{ "Confirm new password" }</span>
+                    <input type="password" autocomplete="new-password"
+                        value={(*confirm).clone()} oninput={bind(&confirm)} />
+                </label>
+                if let Some(msg) = &*error {
+                    <p class="auth-error">{ msg }</p>
+                }
+                if let Some(msg) = &*info {
+                    <p class="auth-info">{ msg }</p>
+                }
+                <button class="auth-submit" type="submit" disabled={*busy}>
+                    { if *busy { "Please wait..." } else { "Change password" } }
+                </button>
+            </form>
+        </div>
+    }
+}
+
 async fn refresh_admin_users(
     users: UseStateHandle<Option<Vec<admin::AdminUser>>>,
     error: UseStateHandle<Option<String>>,
@@ -2700,6 +2816,9 @@ pub fn admin_page(props: &AdminPageProps) -> Html {
     let users = use_state(|| None::<Vec<admin::AdminUser>>);
     let error = use_state(|| None::<String>);
     let status = use_state(|| None::<String>);
+    // The user whose "Set password" form is open, and what's typed into it.
+    let pw_target = use_state(|| None::<Uuid>);
+    let pw_value = use_state(String::new);
 
     {
         let users = users.clone();
@@ -2869,6 +2988,59 @@ pub fn admin_page(props: &AdminPageProps) -> Html {
                                     })
                                 };
 
+                                let open_pw = {
+                                    let id = u.id;
+                                    let pw_target = pw_target.clone();
+                                    let pw_value = pw_value.clone();
+                                    Callback::from(move |_: MouseEvent| {
+                                        pw_value.set(String::new());
+                                        pw_target.set(if *pw_target == Some(id) { None } else { Some(id) });
+                                    })
+                                };
+                                let pw_open = *pw_target == Some(u.id);
+                                let on_pw_input = {
+                                    let pw_value = pw_value.clone();
+                                    Callback::from(move |e: InputEvent| {
+                                        let input: HtmlInputElement = e.target_unchecked_into();
+                                        pw_value.set(input.value());
+                                    })
+                                };
+                                let cancel_pw = {
+                                    let pw_target = pw_target.clone();
+                                    Callback::from(move |_: MouseEvent| pw_target.set(None))
+                                };
+                                let save_pw = {
+                                    let id = u.id;
+                                    let email = u.email.clone();
+                                    let pw_target = pw_target.clone();
+                                    let pw_value = pw_value.clone();
+                                    let error = error.clone();
+                                    let status = status.clone();
+                                    Callback::from(move |e: SubmitEvent| {
+                                        e.prevent_default();
+                                        let password = (*pw_value).clone();
+                                        let email = email.clone();
+                                        let pw_target = pw_target.clone();
+                                        let pw_value = pw_value.clone();
+                                        let error = error.clone();
+                                        let status = status.clone();
+                                        spawn_local(async move {
+                                            error.set(None);
+                                            status.set(None);
+                                            match admin::set_password(id, &password).await {
+                                                Ok(()) => {
+                                                    pw_target.set(None);
+                                                    pw_value.set(String::new());
+                                                    status.set(Some(format!(
+                                                        "Password set for {email}. They've been logged out of other sessions."
+                                                    )));
+                                                }
+                                                Err(msg) => error.set(Some(msg)),
+                                            }
+                                        });
+                                    })
+                                };
+
                                 html! {
                                     <li class="admin-user-row" key={u.id.to_string()}>
                                         <div class="admin-user-info">
@@ -2898,10 +3070,25 @@ pub fn admin_page(props: &AdminPageProps) -> Html {
                                                     { if u.is_admin { "Remove admin" } else { "Make admin" } }
                                                 </button>
                                             }
+                                            <button onclick={open_pw}>{ "Set password" }</button>
                                             if !is_self {
                                                 <button class="remove" onclick={delete}>{ "Delete" }</button>
                                             }
                                         </div>
+                                        if pw_open {
+                                            <form class="admin-password-form" onsubmit={save_pw}>
+                                                <input
+                                                    type="password"
+                                                    autocomplete="new-password"
+                                                    placeholder="New password (8+ characters)"
+                                                    aria-label={format!("New password for {}", u.email)}
+                                                    value={(*pw_value).clone()}
+                                                    oninput={on_pw_input}
+                                                />
+                                                <button type="submit">{ "Save" }</button>
+                                                <button type="button" onclick={cancel_pw}>{ "Cancel" }</button>
+                                            </form>
+                                        }
                                     </li>
                                 }
                             }) }

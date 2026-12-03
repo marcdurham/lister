@@ -375,3 +375,16 @@
   to no known account), so unsynced items survive logging back in after a session
   expires and are uploaded by the post-login sync. The cache's owning account id is now
   stored in `lister.owner`; the cache is still cleared when a different account logs in.
+
+## 2026-12-03 12:58 PST
+- Added password management:
+  - **Change password** in the account menu: the logged-in user enters their current
+    password and a new one (`POST /api/auth/password`). Their other sessions are logged out.
+  - **Set password** on each row of the Admin page: an admin sets any user's password
+    (`POST /api/admin/users/{id}/password`). That user's sessions are logged out (the
+    admin's own current session is kept if they set their own).
+  - `backend set-password <email>` CLI command (new password read from stdin), and
+    `scripts/set-password.sh <email>`, which prompts for a password and runs that command
+    in the deployed app container over SSH using `deploy.env`. For recovering a
+    locked-out admin account.
+- The backend no longer prints "listening on ..." when run as a CLI command.
